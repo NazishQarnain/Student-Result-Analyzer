@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Student Result Analyzer</title>
+  <style>
+    :root{--bg:#f7fafc;--card:#ffffff;--accent:#2563eb;--muted:#6b7280}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{margin:0;background:var(--bg);padding:28px}
+    .container{max-width:1000px;margin:0 auto}
+    .card{background:var(--card);border-radius:12px;box-shadow:0 6px 18px rgba(16,24,40,.06);padding:20px}
+    h1{margin:0 0 12px;font-size:20px}
+    form.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:10px;margin-bottom:12px}
+    input,button,select{padding:10px;border:1px solid #e6e6e9;border-radius:8px;font-size:14px}
+    input[type=number]{-moz-appearance:textfield}
+    .col-2{grid-column:span 2}
+    .col-3{grid-column:span 3}
+    .col-4{grid-column:span 4}
+    .col-6{grid-column:span 6}
+    .col-12{grid-column:span 12}
+    .actions{display:flex;gap:8px;align-items:center}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{padding:8px;border-bottom:1px solid #f0f0f2;text-align:left}
+    th{background:#fbfbfd;color:var(--muted)}
+    .muted{color:var(--muted);font-size:13px}
+    .btn{background:var(--accent);color:#fff;border:none;cursor:pointer}
+    .btn.secondary{background:#fff;color:var(--accent);border:1px solid #dbeafe}
+    .notice{padding:10px;border-radius:8px;background:#fff8e6;border:1px solid #ffecb5;margin-bottom:8px}
+    @media(max-width:720px){.col-6{grid-column:span 12}.col-4{grid-column:span 12}.col-3{grid-column:span 6}.col-2{grid-column:span 6}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Student Result Analyzer (DSA mini prject BY MD NAZISH QARNAIN)</h1>
+      <p class="muted">Add students, sort by total marks, search by roll, and show topper. This is a single-file app — save as <code>index.html</code> and open in your browser.</p>
+
+      <form id="studentForm" class="grid" onsubmit="return false;">
+        <input id="roll" class="col-2" type="number" placeholder="Roll No" required />
+        <input id="name" class="col-6" type="text" placeholder="Student Name" required />
+        <input id="m1" class="col-4" type="number" min="0" max="100" placeholder="Marks Subject 1" required />
+        <input id="m2" class="col-4" type="number" min="0" max="100" placeholder="Marks Subject 2" required />
+        <input id="m3" class="col-4" type="number" min="0" max="100" placeholder="Marks Subject 3" required />
+
+        <button id="addBtn" class="col-3 btn" type="button">Add Student</button>
+        <button id="sortBtn" class="col-3 btn secondary" type="button">Sort by Marks</button>
+        <button id="topperBtn" class="col-3 btn secondary" type="button">Show Topper</button>
+
+        <input id="searchRoll" class="col-3" type="number" placeholder="Search Roll No" />
+        <button id="searchBtn" class="col-3 btn secondary" type="button">Search</button>
+
+        <div class="col-12 notice" id="resultNotice" style="display:none"></div>
+      </form>
+
+      <div class="tableWrap card" style="margin-top:6px;padding:0">
+        <table id="studentsTable">
+          <thead>
+            <tr>
+              <th>Roll</th>
+              <th>Name</th>
+              <th>M1</th>
+              <th>M2</th>
+              <th>M3</th>
+              <th>Total</th>
+              <th>Avg</th>
+              <th>Grade</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="8" class="muted" style="text-align:center;padding:18px">No records.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="muted" style="margin-top:10px">Grade rules: A (>=90), B (>=75), C (>=50), F (&lt;50)</p>
+    </div>
+  </div>
+
+  <script>
+    // Simple in-memory store
+    const students = [];
+
+    const el = (id) => document.getElementById(id);
+    const clamp = (n) => Math.max(0, Math.min(100, Number(n) || 0));
+
+    function calcResult(s){
+      const total = clamp(s.m1) + clamp(s.m2) + clamp(s.m3);
+      const avg = total / 3;
+      let grade = 'F';
+      if(avg >= 90) grade = 'A';
+      else if(avg >= 75) grade = 'B';
+      else if(avg >= 50) grade = 'C';
+      return { ...s, total, avg: Number(avg.toFixed(2)), grade };
+    }
+
+    function renderTable(){
+      const tbody = el('tableBody');
+      tbody.innerHTML = '';
+      if(students.length === 0){
+        tbody.innerHTML = '<tr><td colspan="8" class="muted" style="text-align:center;padding:18px">No records.</td></tr>';
+        return;
+      }
+      students.forEach(s =>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${s.roll}</td>
+                        <td>${escapeHtml(s.name)}</td>
+                        <td style="text-align:center">${clamp(s.m1)}</td>
+                        <td style="text-align:center">${clamp(s.m2)}</td>
+                        <td style="text-align:center">${clamp(s.m3)}</td>
+                        <td style="text-align:center">${s.total}</td>
+                        <td style="text-align:center">${s.avg.toFixed(2)}</td>
+                        <td style="text-align:center">${s.grade}</td>`;
+        tbody.appendChild(tr);
+      })
+    }
+
+    function escapeHtml(text){
+      return text.replace(/[&<>"']/g, function(m){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])});
+    }
+
+    el('addBtn').addEventListener('click', ()=>{
+      const roll = Number(el('roll').value);
+      const name = el('name').value.trim();
+      const m1 = Number(el('m1').value);
+      const m2 = Number(el('m2').value);
+      const m3 = Number(el('m3').value);
+      if(!roll || !name){ showNotice('Please enter roll and name.', true); return; }
+      // prevent duplicate roll
+      if(students.some(s=>s.roll === roll)){ showNotice('Roll number already exists.', true); return; }
+      const s = calcResult({roll, name, m1, m2, m3});
+      students.push(s);
+      clearForm();
+      renderTable();
+      showNotice('Student added successfully.');
+    });
+
+    el('sortBtn').addEventListener('click', ()=>{
+      students.sort((a,b)=>b.total - a.total);
+      renderTable();
+      showNotice('Students sorted by marks (high → low).');
+    });
+
+    el('searchBtn').addEventListener('click', ()=>{
+      const roll = Number(el('searchRoll').value);
+      if(!roll){ showNotice('Enter roll number to search.', true); return; }
+      const found = students.find(s=>s.roll === roll);
+      if(found){ showNotice(`Found: ${found.name} | Total: ${found.total} | Avg: ${found.avg.toFixed(2)} | Grade: ${found.grade}`); }
+      else{ showNotice('No student found with roll number ' + roll, true); }
+    });
+
+    el('topperBtn').addEventListener('click', ()=>{
+      if(students.length === 0){ showNotice('No data available.', true); return; }
+      const sorted = [...students].sort((a,b)=>b.total - a.total);
+      const t = sorted[0];
+      showNotice(`Topper: ${t.name} | Total Marks: ${t.total} | Grade: ${t.grade}`);
+    });
+
+    function showNotice(msg, isError = false){
+      const box = el('resultNotice');
+      box.style.display = 'block';
+      box.style.background = isError ? '#fff0f0' : '#f8fff5';
+      box.style.borderColor = isError ? '#ffd4d6' : '#d1f5d8';
+      box.innerText = msg;
+      setTimeout(()=>{ box.style.display = 'none'; }, 4000);
+    }
+
+    function clearForm(){ el('roll').value=''; el('name').value=''; el('m1').value=''; el('m2').value=''; el('m3').value=''; }
+
+    // optional: prefill with demo data
+    // students.push(calcResult({roll:1,name:'Alice',m1:95,m2:92,m3:99})); renderTable();
+
+    // keyboard-friendly: submit on Enter in name field
+    el('name').addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); el('addBtn').click(); } });
+  </script>
+</body>
+</html>
